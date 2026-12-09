@@ -1,6 +1,7 @@
 # LVCE Memory Benchmark
 
-Reproducible **desktop application** memory comparisons for LVCE Editor, VS Code,
+Reproducible **desktop application** memory comparisons for LVCE Editor (regular and
+experimental memory optimized builds), VS Code,
 Zed, Geany, Eclipse SDK, IntelliJ IDEA Community Edition, Atom, Lapce, Eclipse Theia IDE, and a minimal **Basic Electron** text editor, with a [GitHub Pages dashboard](https://levivilet.github.io/lvce-memory-benchmark/).
 
 The report shows normal PSS/USS/RSS, cgroup memory and peak, anonymous/file/kernel
@@ -8,6 +9,14 @@ breakdowns, an explicit pass/fail budget sweep, edit/save checks, and per-trial
 memory timelines. Downloadable JSON contains every attempt, exact versions,
 download URLs and hashes, host details, process samples, OOM counters and protocol.
 Screenshots and application logs are in each Actions run's artifact.
+
+LVCE Editor appears twice at the same pinned release. `lvce` is the regular
+package. `lvce-memory-optimized` is the experimental
+[`--memory-optimized`](https://github.com/lvce-editor/lvce-editor/blob/main/packages/build/Build-Memory-Optimized.md)
+build, published with each release as `lvce-memory-optimized-<version>_amd64.deb`.
+It runs the shared process inside the main process and several workers inside the
+renderer worker. Both entries use the same Electron runtime override and launch
+arguments, so the comparison isolates the build flag.
 
 Atom 1.60.0 is included as a historical comparison of an archived editor. The
 JetBrains entry is **IntelliJ IDEA Community Edition 2025.2.6.3**, not a combined
@@ -64,10 +73,10 @@ monitor's accounting method. These results cannot diagnose that difference.
 
 - Linux x86-64, systemd ≥250, cgroup v2 with memory controller, X11. CI pins Ubuntu
   24.04; runner hardware is recorded, not assumed identical across dates.
-- Checksum-verified builds pinned in `config/editors.lock.json`. LVCE keeps its official
-  v0.114.2 application resources but uses a pinned Electron 44.3.0 runtime override;
-  Basic Electron uses the same 44.3.0 archive. This LVCE entry is not the unmodified
-  official binary. Other editors retain their bundled runtimes. Geany comes
+- Checksum-verified builds pinned in `config/editors.lock.json`. Both LVCE entries keep
+  their official application resources but use a pinned Electron 44.3.0 runtime override;
+  Basic Electron uses the same 44.3.0 archive. These LVCE entries are not the unmodified
+  official binaries. Other editors retain their bundled runtimes. Geany comes
   from Ubuntu's package repository and its exact distribution version is recorded.
   To update an official build, update its version, immutable URL, hash and binary
   path together. Downloads never silently follow `latest` during a benchmark.
@@ -185,10 +194,12 @@ To update the LVCE Editor lock entry to the latest stable official release, run:
 npm run update:lvce
 ```
 
-The updater selects the exact `amd64.deb` asset from the GitHub release, downloads
-it to a temporary file, verifies the SHA-256 digest and required LVCE binary,
-then atomically updates only the LVCE version, archive, URL and checksum in
-`config/editors.lock.json`. It rejects drafts, prereleases, missing assets, malformed
+The updater selects the exact `lvce-<version>_amd64.deb` and
+`lvce-memory-optimized-<version>_amd64.deb` assets from the GitHub release, downloads
+them to a temporary directory, verifies each SHA-256 digest and required LVCE binary,
+then atomically updates only the version, archive, URL and checksum of both LVCE entries in
+`config/editors.lock.json`, keeping them on the same release. It rejects drafts,
+prereleases, missing assets (including a missing memory optimized package), malformed
 packages and failed downloads without changing the lockfile. Use
 `npm run update:lvce -- --version 0.116.0` to select a specific stable release.
 
@@ -228,6 +239,6 @@ Actions runs for the same branch are serialized; editors never compete on the sa
 
 To combine downloaded per-editor artifacts locally, keep each artifact in its own
 subdirectory of `results/editors/`, then run `python3 scripts/combine.py` followed by
-`python3 scripts/build.py`. The combiner requires all ten editors by default.
+`python3 scripts/build.py`. The combiner requires all eleven editors by default.
 
 The LVCE project maintains this benchmark. It does not predetermine the winner.

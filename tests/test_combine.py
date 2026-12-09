@@ -9,7 +9,7 @@ from combine import combine
 
 class CombineTests(unittest.TestCase):
     def setUp(self):
-        self.editors = ['lvce', 'vscode', 'zed', 'geany', 'eclipse', 'idea', 'atom', 'lapce', 'theia', 'basic-electron']
+        self.editors = ['lvce', 'lvce-memory-optimized', 'vscode', 'zed', 'geany', 'eclipse', 'idea', 'atom', 'lapce', 'theia', 'basic-electron']
         self.results = [dict(
             schemaVersion=1, commit='commit', runUrl='run', fixtureSha256='fixture',
             capturedAt=f'2026-09-09T00:00:0{index}Z', host=dict(cpu=f'CPU {index}'),
@@ -29,7 +29,7 @@ class CombineTests(unittest.TestCase):
         self.assertEqual(data['hosts'], {e: r['host'] for e, r in zip(self.editors, self.results)})
         self.assertNotIn('host', data)
         self.assertEqual(data['capturedAt'], self.results[0]['capturedAt'])
-        self.assertEqual(data['capturedAtByEditor']['zed'], self.results[2]['capturedAt'])
+        self.assertEqual(data['capturedAtByEditor']['zed'], self.results[self.editors.index('zed')]['capturedAt'])
         self.assertEqual(data['protocol']['editors'], ','.join(self.editors))
         self.assertEqual(len(data['summaries']), len(self.editors))
         self.assertTrue(all(s['lowestTestedBudgetMiB'] is None for s in data['summaries']))

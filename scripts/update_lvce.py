@@ -1,4 +1,8 @@
-"""Update the checksum-pinned LVCE Editor entry from an official release."""
+"""Update the checksum-pinned LVCE Editor entries from an official release.
+
+The regular build and, when present in the lockfile, the experimental
+memory optimized build are always updated together to the same release.
+"""
 import argparse
 import hashlib
 import json
@@ -17,6 +21,8 @@ REPOSITORY = 'lvce-editor/lvce-editor'
 API_ROOT = f'https://api.github.com/repos/{REPOSITORY}'
 TAG_PATTERN = re.compile(r'^v\d+\.\d+\.\d+$')
 LVCE_BINARY = 'usr/lib/lvce/lvce'
+# Lockfile entry id -> release asset prefix (`<prefix>-<tag>_amd64.deb`).
+ASSET_PREFIXES = {'lvce': 'lvce', 'lvce-memory-optimized': 'lvce-memory-optimized'}
 
 
 class UpdateError(RuntimeError):
@@ -61,9 +67,9 @@ def release_metadata(version=None):
     return release
 
 
-def find_asset(release):
+def find_asset(release, prefix='lvce'):
     tag = release['tag_name']
-    expected_name = f'lvce-{tag}_amd64.deb'
+    expected_name = f'{prefix}-{tag}_amd64.deb'
     assets = release.get('assets')
     if not isinstance(assets, list):
         raise UpdateError(f'Release {tag} has no asset list')
@@ -114,22 +120,32 @@ def load_lockfile(path):
         raise UpdateError(f'Could not read lockfile {path}: {error}') from error
     if not isinstance(editors, list):
         raise UpdateError(f'Lockfile {path} must contain an editor list')
-    matches = [editor for editor in editors if isinstance(editor, dict) and editor.get('id') == 'lvce']
-    if len(matches) != 1:
-        raise UpdateError('Lockfile must contain exactly one lvce editor entry')
+    for editor_id in ASSET_PREFIXES:
+        matches = [editor for editor in editors if isinstance(editor, dict) and editor.get('id') == editor_id]
+        if len(matches) > 1 or (editor_id == 'lvce' and not matches):
+            raise UpdateError(f'Lockfile must contain exactly one {editor_id} editor entry')
     return editors
 
 
-def update_lockfile(path, release, archive_name, archive_url, archive_sha256):
+def locked_ids(editors):
+    ids = {editor.get('id') for editor in editors if isinstance(editor, dict)}
+    return [editor_id for editor_id in ASSET_PREFIXES if editor_id in ids]
+
+
+def update_lockfile(path, release, archives):
+    """Replace every pinned LVCE entry; archives maps id -> (name, url, sha256)."""
     editors = load_lockfile(path)
+    if set(archives) != set(locked_ids(editors)):
+        raise UpdateError(f'Expected archives for {locked_ids(editors)}, got {sorted(archives)}')
     updated = json.loads(json.dumps(editors))
-    entry = next(editor for editor in updated if editor.get('id') == 'lvce')
-    entry.update({
-        'version': release['tag_name'],
-        'archive': archive_name,
-        'url': archive_url,
-        'sha256': archive_sha256,
-    })
+    for editor_id, (archive_name, archive_url, archive_sha256) in archives.items():
+        entry = next(editor for editor in updated if editor.get('id') == editor_id)
+        entry.update({
+            'version': release['tag_name'],
+            'archive': archive_name,
+            'url': archive_url,
+            'sha256': archive_sha256,
+        })
     content = json.dumps(updated, indent=2) + '\n'
     if content == path.read_text():
         return False
@@ -146,16 +162,22 @@ def update_lockfile(path, release, archive_name, archive_url, archive_sha256):
 
 def update(version=None, lockfile=None):
     path = Path(lockfile) if lockfile else ROOT / 'config/editors.lock.json'
+    ids = locked_ids(load_lockfile(path))
     release = release_metadata(version)
-    archive_name, archive_url = find_asset(release)
+    # Resolve every asset before downloading, so a release without the memory
+    # optimized build cannot leave the two LVCE entries on different versions.
+    assets = {editor_id: find_asset(release, ASSET_PREFIXES[editor_id]) for editor_id in ids}
+    archives = {}
     with tempfile.TemporaryDirectory() as temporary:
-        archive = Path(temporary) / archive_name
-        download(archive_url, archive)
-        validate_archive(archive)
-        digest = checksum(archive)
-    changed = update_lockfile(path, release, archive_name, archive_url, digest)
+        for editor_id, (archive_name, archive_url) in assets.items():
+            archive = Path(temporary) / archive_name
+            download(archive_url, archive)
+            validate_archive(archive)
+            archives[editor_id] = (archive_name, archive_url, checksum(archive))
+    changed = update_lockfile(path, release, archives)
     state = 'Updated' if changed else 'Already up to date'
-    print(f'{state} LVCE Editor {release["tag_name"]} ({archive_name}, sha256:{digest})')
+    for archive_name, _url, digest in archives.values():
+        print(f'{state} {release["tag_name"]} ({archive_name}, sha256:{digest})')
     return changed
 
 

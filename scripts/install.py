@@ -47,7 +47,7 @@ def install_runtime(editor, target, destination):
 
 def install():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--editors', default='lvce,vscode,zed,geany,eclipse,idea,atom,lapce,theia,basic-electron')
+    parser.add_argument('--editors', default='lvce,lvce-memory-optimized,vscode,zed,geany,eclipse,idea,atom,lapce,theia,basic-electron')
     parser.add_argument('--lockfile', type=Path, default=ROOT / 'config/editors.lock.json')
     args = parser.parse_args()
     editors = json.loads(args.lockfile.read_text())
