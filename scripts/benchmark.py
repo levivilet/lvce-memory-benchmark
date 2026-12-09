@@ -22,6 +22,7 @@ from refinement import next_budget
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = 'Memory benchmark fixture.\n' * 100
+COPY_WAIT_SECONDS = 1
 
 
 def protocol_options(arguments):
@@ -194,16 +195,23 @@ def restore(file, marker, timeout):
         run(['xdotool', 'key', '--clearmodifiers', 'ctrl+Home'])
         run(['xdotool', 'key', '--clearmodifiers', '--repeat', len(marker), '--repeat-delay', '1', 'shift+Right'])
         run(['xdotool', 'key', '--clearmodifiers', 'ctrl+c'])
-        time.sleep(.05)
-        try:
-            selection = subprocess.run(['xclip', '-selection', 'clipboard', '-out'],
-                                       text=True, check=True, capture_output=True, timeout=1).stdout
-        except subprocess.SubprocessError:
-            # Clipboard ownership may still be transferring to the application.
-            selection = None
+        # Copying can complete asynchronously. Wait for it before replacing the
+        # clipboard again, otherwise a copy that lands shortly after one read
+        # is overwritten by the next attempt and never observed.
+        copied = time.monotonic()
+        selection = None
+        while time.monotonic() < deadline:
+            time.sleep(.05)
+            try:
+                selection = subprocess.run(['xclip', '-selection', 'clipboard', '-out'],
+                                           text=True, check=True, capture_output=True, timeout=1).stdout
+            except subprocess.SubprocessError:
+                # Clipboard ownership may still be transferring to the application.
+                selection = None
+            if selection == marker or time.monotonic() - copied >= COPY_WAIT_SECONDS:
+                break
         if selection == marker and time.monotonic() < deadline:
             break
-        time.sleep(.05)
     else:
         raise TimeoutError('Could not select exact probe marker before restore deadline')
     run(['xdotool', 'key', '--clearmodifiers', 'BackSpace', 'ctrl+s'])

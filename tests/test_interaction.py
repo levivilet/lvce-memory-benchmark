@@ -126,4 +126,31 @@ class RestoreTests(unittest.TestCase):
             deletes = [i for i, command in enumerate(commands) if 'BackSpace' in command]
             self.assertEqual(len(deletes), 1)
             self.assertLess(commands.index(('selection', 'marker')), deletes[0])
-            self.assertEqual(sum(command[0] == 'clear' for command in commands), 2)
+            # The copy completed after the first read; it is not overwritten by another attempt.
+            self.assertEqual(sum(command[0] == 'clear' for command in commands), 1)
+
+    def test_copy_is_repeated_when_it_does_not_complete_within_the_wait(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            file = Path(temporary) / 'fixture.txt'
+            file.write_text(benchmark.FIXTURE)
+            commands = []
+            clears = 0
+
+            def clipboard(args, **kwargs):
+                nonlocal clears
+                if '-out' in args:
+                    value = 'marker' if clears == 2 else 'pending'
+                    commands.append(('selection', value))
+                    return subprocess.CompletedProcess(args, 0, stdout=value)
+                clears += 1
+                commands.append(('clear', kwargs['input']))
+                return subprocess.CompletedProcess(args, 0)
+
+            clock = (step * 0.25 for step in range(1000))
+            with patch('benchmark.run', side_effect=lambda args: commands.append(args)), \
+                    patch('benchmark.subprocess.run', side_effect=clipboard), patch('benchmark.time.sleep'), \
+                    patch('benchmark.time.monotonic', side_effect=lambda: next(clock)):
+                benchmark.restore(file, 'marker', 5)
+            self.assertEqual(clears, 2)
+            self.assertEqual(sum('ctrl+c' in command for command in commands if isinstance(command, list)), 2)
+            self.assertEqual(sum('BackSpace' in command for command in commands if isinstance(command, list)), 1)

@@ -113,7 +113,9 @@ monitor's accounting method. These results cannot diagnose that difference.
   complete `/proc/PID/smaps_rollup` samples once a second for 10 seconds. Perform
   three further edit/save checks, each with a five-second deadline including
   synthetic typing. Before restoring, copy the selection and require it to equal
-  the exact marker before deleting. Retry selection only within the five-second
+  the exact marker before deleting. After each copy, poll the clipboard for up to
+  one second before selecting again, so a copy that completes asynchronously is
+  not replaced by the next attempt. Retry selection only within the five-second
   restore deadline; the saved fixture must still match exactly. The clipboard helper
   runs outside the measured application cgroup; all editors use the same protocol.
 - Permission errors invalidate trials. Process exits or membership changes discard
