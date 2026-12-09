@@ -54,7 +54,7 @@ def profile_config(editor, home):
     write_json(home / '.config/zed/settings.json', zed)
     if editor['id'] == 'vscode':
         return ['--user-data-dir', data, '--extensions-dir', home / 'extensions', '--disable-extensions', '--skip-welcome', '--skip-release-notes', '--new-window', '--no-sandbox', '--ozone-platform=x11']
-    if editor['id'] == 'lvce':
+    if editor['id'] in ('lvce', 'lvce-memory-optimized'):
         return ['--user-data-dir', data, '--no-sandbox', '--ozone-platform=x11']
     if editor['id'] == 'basic-electron':
         return ['--no-sandbox', '--ozone-platform=x11', ROOT / editor['app']]
@@ -351,7 +351,7 @@ def trial(editor, budget, repeat, args, user):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--editors', default='lvce,vscode,zed,geany,eclipse,idea,atom,lapce,theia,basic-electron')
+    parser.add_argument('--editors', default='lvce,lvce-memory-optimized,vscode,zed,geany,eclipse,idea,atom,lapce,theia,basic-electron')
     parser.add_argument('--repeats', type=int, default=3)
     parser.add_argument('--refinement-iterations', type=int, default=10,
                         help='Midpoint budgets per editor after the sweep (0 disables; stops at 1 MiB precision)')
