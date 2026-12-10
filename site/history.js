@@ -16,7 +16,7 @@ async function main() {
   $('history-status').textContent = rows.length ? '' : 'No successful historical measurements are available yet. Attempted versions and failures are recorded in the downloaded data.'
   const points = rows.map((row, index) => ({...row, index, value: mib(row.medianPssBytes)}))
   if (points.length) {
-    const width = Math.max(760, points.length * 24), height = 420, left = 64, right = 22, top = 22, bottom = 82
+    const width = Math.min(Math.max(760, points.length * 24), 1440), height = 420, left = 64, right = 22, top = 22, bottom = 82
     const min = Math.min(...points.map(row => row.value)), max = Math.max(...points.map(row => row.value))
     const span = Math.max(max - min, max * .1, 1), lo = Math.max(0, min - span * .12), hi = max + span * .12
     const x = (index) => left + index * (width - left - right) / Math.max(points.length - 1, 1)
