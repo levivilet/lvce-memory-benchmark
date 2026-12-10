@@ -19,6 +19,9 @@ ROOT = Path(__file__).resolve().parent.parent
 VERSIONS_URL = 'https://update.code.visualstudio.com/api/releases/stable'
 VS_CODE_DOWNLOAD = 'https://update.code.visualstudio.com/{version}/linux-x64/stable'
 VS_CODE_VERSION = re.compile(r'^\d+\.\d+\.\d+$')
+MIN_VSCODE_VERSION = (1, 25, 0)
+MAX_MATRIX_JOBS = 256
+FULL_INVENTORY_LIMIT = 100
 
 
 def fetch_json(url):
@@ -33,8 +36,8 @@ def fetch_json(url):
 
 
 def release_inventory(limit):
-    if limit < 1 or limit > 100:
-        raise ValueError('Historical inventory limit must be between 1 and 100')
+    if limit < 1 or limit > FULL_INVENTORY_LIMIT:
+        raise ValueError(f'Historical inventory limit must be between 1 and {FULL_INVENTORY_LIMIT}')
     releases = []
     for page in range(1, 6):
         rows = fetch_json(f'{update_lvce.API_ROOT}/releases?per_page=100&page={page}')
@@ -53,20 +56,43 @@ def release_inventory(limit):
             archive = f'lvce-{tag}_amd64.deb'
             archive_url = f'https://github.com/{update_lvce.REPOSITORY}/releases/download/{tag}/{archive}'
             lvce.append(dict(editor='lvce', version=tag, archiveUrl=archive_url))
-    vscode_limit = min(limit, 60) if limit == 100 else limit
     versions = fetch_json(VERSIONS_URL)
     if not isinstance(versions, list):
         raise RuntimeError('VS Code stable release response is not a list')
-    vscode = []
-    seen.clear()
+    minors = vscode_minor_releases(versions)
+    if limit == FULL_INVENTORY_LIMIT:
+        # Full sweep: one release per minor version back to MIN_VSCODE_VERSION.
+        vscode_selected = minors
+        reaches_minimum = bool(minors) and version_key(minors[-1])[:2] == MIN_VSCODE_VERSION[:2]
+    else:
+        vscode_selected = minors[:limit]
+        reaches_minimum = True
+    vscode_limit = len(vscode_selected) if limit == FULL_INVENTORY_LIMIT else limit
+    if len(lvce) < limit or len(vscode_selected) < vscode_limit or not reaches_minimum:
+        raise RuntimeError(f'Official sources returned too few versions: LVCE {len(lvce)}, VS Code {len(vscode_selected)}, required {limit}/{vscode_limit}, reaching {".".join(map(str, MIN_VSCODE_VERSION))}: {reaches_minimum}')
+    selected_lvce = lvce[:limit]
+    vscode = [dict(editor='vscode', version=version,
+                   archiveUrl=VS_CODE_DOWNLOAD.format(version=urllib.parse.quote(version, safe='.')))
+              for version in vscode_selected]
+    total = len(selected_lvce) + len(vscode)
+    if total > MAX_MATRIX_JOBS:
+        raise RuntimeError(f'Historical matrix would contain {total} jobs; GitHub allows at most {MAX_MATRIX_JOBS}')
+    return selected_lvce + vscode
+
+
+def vscode_minor_releases(versions):
+    """Return the newest stable patch of each VS Code minor, from MIN_VSCODE_VERSION up, newest first."""
+    latest = {}
     for version in versions:
-        if isinstance(version, str) and VS_CODE_VERSION.fullmatch(version) and version not in seen:
-            seen.add(version)
-            vscode.append(dict(editor='vscode', version=version,
-                               archiveUrl=VS_CODE_DOWNLOAD.format(version=urllib.parse.quote(version, safe='.'))))
-    if len(lvce) < limit or len(vscode) < vscode_limit:
-        raise RuntimeError(f'Official sources returned too few versions: LVCE {len(lvce)}, VS Code {len(vscode)}, required {limit}/{vscode_limit}')
-    return lvce[:limit] + vscode[:vscode_limit]
+        if not isinstance(version, str) or not VS_CODE_VERSION.fullmatch(version):
+            continue
+        key = version_key(version)
+        if key < MIN_VSCODE_VERSION:
+            continue
+        minor = key[:2]
+        if minor not in latest or key > version_key(latest[minor]):
+            latest[minor] = version
+    return sorted(latest.values(), key=version_key, reverse=True)
 
 
 def download(url, destination):

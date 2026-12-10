@@ -239,6 +239,11 @@ and runs browser checks. Missing or incomplete editor results fail aggregation;
 failed baseline trials remain available for diagnosis but block Pages deployment.
 Actions runs for the same branch are serialized; editors never compete on the same benchmark runner.
 
+The historical sweep (`scripts/historical.py inventory`) selects up to 100 LVCE stable releases and,
+for VS Code, the newest stable patch of each minor version from 1.25.0 onward (about 126 releases
+at the time of writing). Each selected release is one matrix job, and the inventory step fails if the
+matrix would exceed GitHub’s 256-job limit. PRs use a two-release smoke sample of each editor.
+
 To combine downloaded per-editor artifacts locally, keep each artifact in its own
 subdirectory of `results/editors/`, then run `python3 scripts/combine.py` followed by
 `python3 scripts/build.py`. The combiner requires all eleven editors by default.
