@@ -62,6 +62,30 @@ class HistoricalTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'would contain 257 jobs'):
             historical.release_inventory(100)
 
+    def test_fetch_json_sends_workflow_token_only_to_github_api(self):
+        seen = []
+
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return b'[]'
+
+        def fake_urlopen(request, timeout):
+            seen.append((request.full_url, request.get_header('Authorization')))
+            return Response()
+
+        with patch.dict(historical.os.environ, {'GITHUB_TOKEN': 'token-value'}), \
+                patch.object(historical.urllib.request, 'urlopen', side_effect=fake_urlopen):
+            historical.fetch_json('https://api.github.com/repos/lvce-editor/lvce-editor/releases?per_page=100&page=1')
+            historical.fetch_json(historical.VERSIONS_URL)
+        self.assertEqual(seen, [('https://api.github.com/repos/lvce-editor/lvce-editor/releases?per_page=100&page=1', 'Bearer token-value'),
+                                (historical.VERSIONS_URL, None)])
+
     def test_combine_omits_failed_versions_and_keeps_provenance(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
