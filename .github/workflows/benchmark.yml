@@ -160,6 +160,7 @@ jobs:
       - id: inventory
         env:
           EVENT_NAME: ${{ github.event_name }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [[ "$EVENT_NAME" == 'pull_request' ]]; then limit=2; else limit=100; fi
           matrix=$(python3 scripts/historical.py inventory --limit "$limit" --output .tmp/historical-inventory.json)

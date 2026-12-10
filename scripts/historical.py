@@ -25,9 +25,13 @@ FULL_INVENTORY_LIMIT = 100
 
 
 def fetch_json(url):
-    request = urllib.request.Request(url, headers={
-        'Accept': 'application/vnd.github+json', 'User-Agent': 'lvce-memory-benchmark',
-    })
+    headers = {'Accept': 'application/vnd.github+json', 'User-Agent': 'lvce-memory-benchmark'}
+    token = os.environ.get('GITHUB_TOKEN')
+    # Unauthenticated GitHub API calls share a small per-IP quota on hosted runners; send the
+    # workflow token only to the GitHub API, never to the VS Code release endpoint.
+    if token and urllib.parse.urlsplit(url).hostname == 'api.github.com':
+        headers['Authorization'] = f'Bearer {token}'
+    request = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
             return json.load(response)
