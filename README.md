@@ -2,7 +2,7 @@
 
 Reproducible **desktop application** memory comparisons for LVCE Editor (regular and
 experimental memory optimized builds), VS Code,
-Zed, Geany, Eclipse SDK, IntelliJ IDEA Community Edition, Atom, Lapce, Eclipse Theia IDE, and a minimal **Basic Electron** text editor, with a [GitHub Pages dashboard](https://levivilet.github.io/lvce-memory-benchmark/).
+Zed, RSCode, Geany, Eclipse SDK, IntelliJ IDEA Community Edition, Atom, Lapce, Eclipse Theia IDE, and a minimal **Basic Electron** text editor, with a [GitHub Pages dashboard](https://levivilet.github.io/lvce-memory-benchmark/).
 
 The report shows normal PSS/USS/RSS, cgroup memory and peak, anonymous/file/kernel
 breakdowns, an explicit pass/fail budget sweep, edit/save checks, and per-trial
@@ -17,6 +17,15 @@ build, published with each release as `lvce-memory-optimized-<version>_amd64.deb
 It runs the shared process inside the main process and several workers inside the
 renderer worker. Both entries use the same Electron runtime override and launch
 arguments, so the comparison isolates the build flag.
+
+[RSCode](https://github.com/rokartur/rscode) is a native Rust/GPUI port of VS Code.
+The benchmark launches the release's native `rscode` binary directly (the bundled
+`bin/rscode` shell wrapper expects a CLI script that the release does not ship), with
+VS Code's profile, extension-directory and `--disable-extensions` arguments. Its VS Code
+extension host runs on the bundled Bun runtime as a child process, so it is part of the
+measured cgroup. RSCode links WebKitGTK 4.1 and xkbcommon-x11 and panics at startup
+without one of its fallback UI fonts, so CI installs `libwebkit2gtk-4.1-0`,
+`libxkbcommon-x11-0` and `fonts-dejavu-core` explicitly. [Pinned RSCode release](https://github.com/rokartur/rscode/releases/tag/v1.151.0.1).
 
 Atom 1.60.0 is included as a historical comparison of an archived editor. The
 JetBrains entry is **IntelliJ IDEA Community Edition 2025.2.6.3**, not a combined
@@ -89,7 +98,7 @@ monitor's accounting method. These results cannot diagnose that difference.
   Eclipse’s private D-Bus session runs inside its measured cgroup.
   IntelliJ IDEA CE uses LightEdit mode and its bundled JetBrains Runtime.
   Java user settings are isolated too; vendor JVM defaults remain unchanged.
-  Telemetry/updaters are disabled where configured. AI features are disabled in VS Code and Zed.
+  Telemetry/updaters are disabled where configured. AI features are disabled in VS Code, RSCode and Zed.
 - Each trial opens the same 2,600-byte, 100-line plain-text file. No project folder,
   language server, plugin workload or project indexing. The fixture hash is recorded.
 - A dedicated Xvfb display and Openbox, 1280×720 window, Mesa software rendering for
@@ -168,7 +177,8 @@ It does not modify your editor profiles or use your desktop display.
 ```sh
 sudo apt-get update
 sudo apt-get install -y python3 curl xz-utils xvfb xauth xdotool xclip openbox \
-  geany imagemagick mesa-utils mesa-vulkan-drivers libvulkan1 libasound2t64 \
+  geany imagemagick fonts-dejavu-core libwebkit2gtk-4.1-0 libxkbcommon-x11-0 \
+  mesa-utils mesa-vulkan-drivers libvulkan1 libasound2t64 \
   libgtk-3-0 libnss3 libgbm1 libxss1 libxtst6 openjdk-21-jre dbus
 python3 scripts/install.py
 bash scripts/run.sh
