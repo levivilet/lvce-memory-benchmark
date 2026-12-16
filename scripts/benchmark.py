@@ -67,6 +67,9 @@ def profile_config(editor, home):
         return ['--electronUserData', data, '--no-sandbox', '--ozone-platform=x11']
     if editor['id'] == 'zed':
         return ['--user-data-dir', data]
+    if editor['id'] == 'rscode':
+        # Native VS Code port: same VS Code settings file and profile/extension directories.
+        return ['--user-data-dir', data, '--extensions-dir', home / 'extensions', '--disable-extensions', '--skip-welcome', '--skip-release-notes', '--new-window']
     if editor['id'] == 'geany':
         return ['--new-instance', '--no-session', '--config', data]
     if editor['id'] == 'atom':
@@ -359,7 +362,7 @@ def trial(editor, budget, repeat, args, user):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--editors', default='lvce,lvce-memory-optimized,vscode,zed,geany,eclipse,idea,atom,lapce,theia,basic-electron')
+    parser.add_argument('--editors', default='lvce,lvce-memory-optimized,vscode,zed,rscode,geany,eclipse,idea,atom,lapce,theia,basic-electron')
     parser.add_argument('--repeats', type=int, default=3)
     parser.add_argument('--refinement-iterations', type=int, default=10,
                         help='Midpoint budgets per editor after the sweep (0 disables; stops at 1 MiB precision)')
