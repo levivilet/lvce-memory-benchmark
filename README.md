@@ -23,8 +23,9 @@ The benchmark launches the release's native `rscode` binary directly (the bundle
 `bin/rscode` shell wrapper expects a CLI script that the release does not ship), with
 VS Code's profile, extension-directory and `--disable-extensions` arguments. Its VS Code
 extension host runs on the bundled Bun runtime as a child process, so it is part of the
-measured cgroup. RSCode panics at startup without one of its fallback UI fonts, so CI
-installs `fonts-dejavu-core` explicitly. [Pinned RSCode release](https://github.com/rokartur/rscode/releases/tag/v1.151.0.1).
+measured cgroup. RSCode links WebKitGTK 4.1 and xkbcommon-x11 and panics at startup
+without one of its fallback UI fonts, so CI installs `libwebkit2gtk-4.1-0`,
+`libxkbcommon-x11-0` and `fonts-dejavu-core` explicitly. [Pinned RSCode release](https://github.com/rokartur/rscode/releases/tag/v1.151.0.1).
 
 Atom 1.60.0 is included as a historical comparison of an archived editor. The
 JetBrains entry is **IntelliJ IDEA Community Edition 2025.2.6.3**, not a combined
@@ -176,7 +177,8 @@ It does not modify your editor profiles or use your desktop display.
 ```sh
 sudo apt-get update
 sudo apt-get install -y python3 curl xz-utils xvfb xauth xdotool xclip openbox \
-  geany imagemagick fonts-dejavu-core mesa-utils mesa-vulkan-drivers libvulkan1 libasound2t64 \
+  geany imagemagick fonts-dejavu-core libwebkit2gtk-4.1-0 libxkbcommon-x11-0 \
+  mesa-utils mesa-vulkan-drivers libvulkan1 libasound2t64 \
   libgtk-3-0 libnss3 libgbm1 libxss1 libxtst6 openjdk-21-jre dbus
 python3 scripts/install.py
 bash scripts/run.sh
